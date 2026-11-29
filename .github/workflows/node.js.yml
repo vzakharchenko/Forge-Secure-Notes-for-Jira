@@ -108,7 +108,7 @@ jobs:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
           FORGE_HOSTNAME: ${{ secrets.FORGE_HOSTNAME }}
-        run: forge install -e development -s "$FORGE_HOSTNAME" -p Jira --confirm-scopes --non-interactive --upgrade
+        run: ./forge-install.sh -e development -s "$FORGE_HOSTNAME" -p Jira
 
   build-staging:
     environment: "secure notes"
@@ -191,7 +191,7 @@ jobs:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
           FORGE_HOSTNAME: ${{ secrets.FORGE_HOSTNAME }}
-        run: forge install -e staging -s "$FORGE_HOSTNAME" -p Jira --confirm-scopes --non-interactive --upgrade
+        run: ./forge-install.sh -e staging -s "$FORGE_HOSTNAME" -p Jira
 
   build-production:
     if: (github.event_name == 'release' && github.event.action == 'published')
