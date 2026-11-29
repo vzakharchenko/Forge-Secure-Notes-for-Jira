@@ -40,6 +40,10 @@ export default defineConfig(async (env: ConfigEnv): Promise<UserConfig> => {
     define: envKeys,
     base: "./",
     plugins: [react()],
+    oxc: {
+      // class-validator DTOs from ../shared use legacy (experimental) decorators
+      decorator: { legacy: true },
+    },
     resolve: {
       alias: {
         "@shared": resolve(import.meta.dirname, "../shared"),
