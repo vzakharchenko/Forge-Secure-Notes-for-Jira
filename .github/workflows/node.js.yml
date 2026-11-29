@@ -186,12 +186,12 @@ jobs:
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
         run: ./check-forge-eligibility.sh -e staging
 
-#      - name: Forge Install (staging)
-#        env:
-#          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
-#          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
-#          FORGE_HOSTNAME: ${{ secrets.FORGE_HOSTNAME }}
-#        run: forge install -e development -s "$FORGE_HOSTNAME" -p Jira --confirm-scopes --non-interactive --upgrade
+      - name: Forge Install (staging)
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_HOSTNAME: ${{ secrets.FORGE_HOSTNAME }}
+        run: forge install -e staging -s "$FORGE_HOSTNAME" -p Jira --confirm-scopes --non-interactive --upgrade
 
   build-production:
     if: (github.event_name == 'release' && github.event.action == 'published')
