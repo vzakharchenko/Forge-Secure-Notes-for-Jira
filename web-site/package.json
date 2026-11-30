@@ -31,7 +31,7 @@
     "build:husky": "vite build",
     "build:deploy": "vite build && cd  && ./deploy.sh ",
     "start": "PORT=3099 vite serve",
-    "prettier": "prettier src vite.config.ts index.html --write",
+    "prettier": "prettier src vite.config.mts index.html --write",
     "lint": "eslint src  --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
     "knip": "knip",
