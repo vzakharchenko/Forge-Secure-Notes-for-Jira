@@ -49,3 +49,18 @@ step "Running lint:fix..."
 run npm run lint:fix
 step "Building custom ui..."
 run npm run build
+
+section "build web-site"
+cd ../web-site
+step "Updating dependencies (ncu -u)..."
+run ncu -u --dep prod,dev,peer
+step "Removing node_modules and package-lock.json..."
+run rm -rf node_modules package-lock.json
+step "Installing dependencies (npm i)..."
+run npm i
+step "Running knip..."
+run npm run knip
+step "Running lint:fix..."
+run npm run lint:fix
+step "Building web-site..."
+run npm run build
