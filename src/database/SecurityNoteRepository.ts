@@ -234,7 +234,7 @@ export class SecurityNoteRepository {
   }
 
   async getSecurityNoteUsers(): Promise<UserViewInfoType[]> {
-    const result = await FORGE_SQL_ORM.executeCacheable<UserViewInfoType>(sql`
+    const result = await FORGE_SQL_ORM.execute<UserViewInfoType>(sql`
             WITH base AS (
                 SELECT
                     target_user_id    AS target_user_id,

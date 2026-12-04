@@ -85,7 +85,9 @@
     "rollup": "npm:rollup@latest",
     "picomatch": "npm:picomatch@latest",
     "yaml": "npm:yaml@latest",
-    "@compiled/react": "npm:@compiled/react@latest"
+    "@compiled/react": "npm:@compiled/react@latest",
+    "prosemirror-view": "^1.44.0",
+    "glob": "14.0.7"
   },
   "browserslist": {
     "production": [

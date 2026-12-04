@@ -21,20 +21,20 @@ vi.mock("../../../src/database/DbUtils", () => {
   const mockSelect = vi.fn();
   const mockSelectFrom = vi.fn();
   const mockModifyWithVersioning = vi.fn();
-  const mockExecuteCacheable = vi.fn();
+  const mockExecute = vi.fn();
 
   return {
     FORGE_SQL_ORM: {
       select: mockSelect,
       selectFrom: mockSelectFrom,
       modifyWithVersioning: mockModifyWithVersioning,
-      executeCacheable: mockExecuteCacheable,
+      execute: mockExecute,
     },
     __mocks: {
       mockSelect,
       mockSelectFrom,
       mockModifyWithVersioning,
-      mockExecuteCacheable,
+      mockExecute,
     },
   };
 });
@@ -51,7 +51,7 @@ describe("SecurityNoteRepository", () => {
   let mockSelect: ReturnType<typeof vi.fn>;
   let mockSelectFrom: ReturnType<typeof vi.fn>;
   let mockModifyWithVersioning: ReturnType<typeof vi.fn>;
-  let mockExecuteCacheable: ReturnType<typeof vi.fn>;
+  let mockExecute: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     repository = new SecurityNoteRepository();
@@ -59,7 +59,7 @@ describe("SecurityNoteRepository", () => {
     mockSelect = vi.mocked(DbUtils.FORGE_SQL_ORM.select);
     mockSelectFrom = vi.mocked(DbUtils.FORGE_SQL_ORM.selectFrom);
     mockModifyWithVersioning = vi.mocked(DbUtils.FORGE_SQL_ORM.modifyWithVersioning);
-    mockExecuteCacheable = vi.mocked(DbUtils.FORGE_SQL_ORM.executeCacheable);
+    mockExecute = vi.mocked(DbUtils.FORGE_SQL_ORM.execute);
     vi.clearAllMocks();
   });
 
@@ -311,29 +311,29 @@ describe("SecurityNoteRepository", () => {
           },
         ],
       ];
-      mockExecuteCacheable.mockResolvedValue(mockResult);
+      mockExecute.mockResolvedValue(mockResult);
 
       const result = await repository.getSecurityNoteUsers();
 
-      expect(mockExecuteCacheable).toHaveBeenCalled();
+      expect(mockExecute).toHaveBeenCalled();
       expect(result).toEqual(mockResult[0]);
     });
 
     it("should return empty array when no users found", async () => {
-      mockExecuteCacheable.mockResolvedValue(null);
+      mockExecute.mockResolvedValue(null);
 
       const result = await repository.getSecurityNoteUsers();
 
-      expect(mockExecuteCacheable).toHaveBeenCalled();
+      expect(mockExecute).toHaveBeenCalled();
       expect(result).toEqual([]);
     });
 
     it("should return empty array when result is empty", async () => {
-      mockExecuteCacheable.mockResolvedValue([]);
+      mockExecute.mockResolvedValue([]);
 
       const result = await repository.getSecurityNoteUsers();
 
-      expect(mockExecuteCacheable).toHaveBeenCalled();
+      expect(mockExecute).toHaveBeenCalled();
       expect(result).toEqual([]);
     });
   });
