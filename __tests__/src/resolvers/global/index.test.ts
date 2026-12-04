@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Container } from "inversify";
 import Resolver from "@forge/resolver";
 import { global } from "../../../../src/resolvers";
+import { AuditUsersController } from "../../../../src/controllers";
 import { FORGE_INJECTION_TOKENS } from "../../../../src/constants";
 
 // Mock @forge/resolver
@@ -24,59 +25,60 @@ describe("global resolver", () => {
     vi.clearAllMocks();
   });
 
-  it("should register all eight controllers", () => {
+  it("should register all seven controllers", () => {
     global(mockResolver);
 
-    // Verify that all eight controllers are registered
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    // Verify that all seven controllers are registered
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register OpenSecurityNoteController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register FetchSecurityNoteController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register AuditUserController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
-  it("should register AuditUsersController", () => {
+  it("should NOT register AuditUsersController (admin-only resolver)", () => {
+    const registerSpy = vi.spyOn(AuditUsersController.prototype, "register");
     global(mockResolver);
-
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(registerSpy).not.toHaveBeenCalled();
+    registerSpy.mockRestore();
   });
 
   it("should register IssueProjectsController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register IssueAuditController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register ProjectAuditController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should register BootStrapController", () => {
     global(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(8);
+    expect(mockDefine).toHaveBeenCalledTimes(7);
   });
 
   it("should pass resolver and container to register method for all controllers", () => {
@@ -84,7 +86,6 @@ describe("global resolver", () => {
     const mockOpenController = { register: vi.fn() };
     const mockFetchController = { register: vi.fn() };
     const mockAuditUserController = { register: vi.fn() };
-    const mockAuditUsersController = { register: vi.fn() };
     const mockIssueProjectsController = { register: vi.fn() };
     const mockIssueAuditController = { register: vi.fn() };
     const mockProjectAuditController = { register: vi.fn() };
@@ -101,9 +102,6 @@ describe("global resolver", () => {
       }
       if (serviceIdentifier === FORGE_INJECTION_TOKENS.AuditUserController) {
         return mockAuditUserController as any;
-      }
-      if (serviceIdentifier === FORGE_INJECTION_TOKENS.AuditUsersController) {
-        return mockAuditUsersController as any;
       }
       if (serviceIdentifier === FORGE_INJECTION_TOKENS.IssueProjectsController) {
         return mockIssueProjectsController as any;
@@ -142,12 +140,6 @@ describe("global resolver", () => {
       expect.any(Container), // container
     );
 
-    expect(mockAuditUsersController.register).toHaveBeenCalledTimes(1);
-    expect(mockAuditUsersController.register).toHaveBeenCalledWith(
-      expect.any(Object), // resolver
-      expect.any(Container), // container
-    );
-
     expect(mockIssueProjectsController.register).toHaveBeenCalledTimes(1);
     expect(mockIssueProjectsController.register).toHaveBeenCalledWith(
       expect.any(Object), // resolver
@@ -182,7 +174,7 @@ describe("global resolver", () => {
     global(mockResolver);
 
     // Verify that bind was called (which means container was created and bindings were set up)
-    // We expect 16 bindings (8 controllers + 8 services)
-    expect(bindSpy).toHaveBeenCalledTimes(16);
+    // We expect 15 bindings (7 controllers + 8 services)
+    expect(bindSpy).toHaveBeenCalledTimes(15);
   });
 });

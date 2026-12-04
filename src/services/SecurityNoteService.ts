@@ -31,6 +31,8 @@ import { SecurityNoteRepository, securityNotes } from "../database";
 import { BootstrapService } from "./BootstrapService";
 import { SecurityStorage } from "../storage";
 
+const MAX_CUSTOM_EXPIRY_MONTHS = 3;
+
 @injectable()
 export class SecurityNoteService {
   constructor(
@@ -64,13 +66,11 @@ export class SecurityNoteService {
         displayName: sn.createdUserName,
         accountId: sn.createdBy,
         avatarUrl: sn.createdAvatarUrl,
-        email: sn.createdEmail,
       },
       targetUser: {
         displayName: sn.targetUserName,
         accountId: sn.targetUserId,
         avatarUrl: sn.targetAvatarUrl,
-        email: sn.targetEmail,
       },
       viewTimeOut: "5mins",
       status: sn.status as SecurityNoteStatus,
@@ -121,9 +121,14 @@ export class SecurityNoteService {
     return this.mapSecurityNotesToView(securityDbNotes);
   }
 
+  @withAppContext()
   async getIssuesAndProjects(): Promise<ProjectIssue> {
+    const context = getAppContext()!;
+    const isAdmin = await this.bootstrapService.isAdmin();
     return {
-      result: (await this.securityNoteRepository.getIssuesAndProjects()) as ProjectInfo[],
+      result: (await this.securityNoteRepository.getIssuesAndProjects(
+        isAdmin ? null : context.accountId,
+      )) as ProjectInfo[],
     };
   }
   @withAppContext()
@@ -145,6 +150,9 @@ export class SecurityNoteService {
   }
 
   async getSecurityNoteUsers(): Promise<UserViewInfoType[]> {
+    if (!(await this.bootstrapService.isAdmin())) {
+      return [];
+    }
     return this.securityNoteRepository.getSecurityNoteUsers();
   }
 
@@ -324,7 +332,20 @@ export class SecurityNoteService {
   }
 
   private calculateExpiryDate(isCustomExpiry: number, expiry: string): Date {
-    return Number(isCustomExpiry) > 0 ? new Date(String(expiry)) : this.getExpire(String(expiry));
+    if (Number(isCustomExpiry) <= 0) {
+      return this.getExpire(String(expiry));
+    }
+    const date = new Date(String(expiry));
+    const now = new Date();
+    const max = new Date(now);
+    max.setMonth(max.getMonth() + MAX_CUSTOM_EXPIRY_MONTHS);
+    if (Number.isNaN(date.getTime()) || date <= now) {
+      throw new Error("Invalid expiry date.");
+    }
+    if (date > max) {
+      throw new Error(`Expiry date cannot be more than ${MAX_CUSTOM_EXPIRY_MONTHS} months ahead.`);
+    }
+    return date;
   }
 
   private buildNoteLink(context: IssueContext, noteId: string): string {

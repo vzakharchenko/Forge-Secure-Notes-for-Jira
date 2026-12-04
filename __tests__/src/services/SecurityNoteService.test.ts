@@ -248,10 +248,13 @@ describe("SecurityNoteService", () => {
   });
 
   describe("getIssuesAndProjects", () => {
-    it("should return issues and projects", async () => {
-      const mockResult = [
-        { issueId: "1", issueKey: "TEST-1", projectId: "PROJ-1", projectKey: "PROJ" },
-      ];
+    const mockResult = [
+      { issueId: "1", issueKey: "TEST-1", projectId: "PROJ-1", projectKey: "PROJ" },
+    ];
+
+    it("should return all issues and projects for admin", async () => {
+      vi.mocked(getAppContext).mockReturnValue({ accountId: "admin-123" } as any);
+      vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(true);
       vi.mocked(mockSecurityNoteRepository.getIssuesAndProjects).mockResolvedValue(
         mockResult as any,
       );
@@ -259,7 +262,19 @@ describe("SecurityNoteService", () => {
       const result = await service.getIssuesAndProjects();
 
       expect(result.result).toEqual(mockResult);
-      expect(mockSecurityNoteRepository.getIssuesAndProjects).toHaveBeenCalled();
+      expect(mockSecurityNoteRepository.getIssuesAndProjects).toHaveBeenCalledWith(null);
+    });
+
+    it("should scope issues and projects to the caller for non-admin", async () => {
+      vi.mocked(getAppContext).mockReturnValue({ accountId: "user-123" } as any);
+      vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(false);
+      vi.mocked(mockSecurityNoteRepository.getIssuesAndProjects).mockResolvedValue(
+        mockResult as any,
+      );
+
+      await service.getIssuesAndProjects();
+
+      expect(mockSecurityNoteRepository.getIssuesAndProjects).toHaveBeenCalledWith("user-123");
     });
   });
 
@@ -346,8 +361,9 @@ describe("SecurityNoteService", () => {
   });
 
   describe("getSecurityNoteUsers", () => {
-    it("should return security note users", async () => {
+    it("should return security note users for admin", async () => {
       const mockUsers = [{ accountId: "user-123", displayName: "Test User", avatarUrl: "url" }];
+      vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(true);
       vi.mocked(mockSecurityNoteRepository.getSecurityNoteUsers).mockResolvedValue(
         mockUsers as any,
       );
@@ -356,6 +372,15 @@ describe("SecurityNoteService", () => {
 
       expect(result).toEqual(mockUsers);
       expect(mockSecurityNoteRepository.getSecurityNoteUsers).toHaveBeenCalled();
+    });
+
+    it("should return empty list and not query for non-admin", async () => {
+      vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(false);
+
+      const result = await service.getSecurityNoteUsers();
+
+      expect(result).toEqual([]);
+      expect(mockSecurityNoteRepository.getSecurityNoteUsers).not.toHaveBeenCalled();
     });
   });
 
@@ -410,6 +435,50 @@ describe("SecurityNoteService", () => {
         "note-1",
         "note-2",
       ]);
+    });
+
+    it.each([
+      [
+        "more than 3 months ahead",
+        () => new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString(),
+      ],
+      ["in the past", () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()],
+      ["not a date", () => "not-a-date"],
+    ])("should reject custom expiry %s", async (_name, expiry) => {
+      vi.mocked(getAppContext).mockReturnValue({
+        accountId: "user-123",
+        context: {
+          extension: {
+            issue: { key: "TEST-1", id: "issue-123" },
+            project: { id: "project-123", key: "PROJ" },
+          },
+          localId: "ari:cloud:ecosystem::app/abc123/def456",
+          siteUrl: "https://example.atlassian.net",
+        },
+      } as any);
+      vi.mocked(mockJiraUserService.getCurrentUser).mockResolvedValue({
+        displayName: "Test User",
+        avatarUrls: { "32x32": "avatar-url" },
+      } as any);
+      vi.mocked(mockJiraUserService.getUserById).mockResolvedValue({
+        displayName: "Target User",
+        avatarUrls: { "32x32": "target-avatar" },
+      } as any);
+      vi.mocked(coreUtils.calculateSaltHash).mockResolvedValue("hash-value");
+
+      await expect(
+        service.createSecurityNote({
+          targetUsers: [{ accountId: "target-123", userName: "Target User" }],
+          encryptionKeyHash: "key-hash",
+          iv: "iv-value",
+          salt: "salt-value",
+          isCustomExpiry: true,
+          expiry: expiry(),
+          description: "Test note",
+          encryptedPayload: "encrypted-data",
+        } as any),
+      ).rejects.toThrow();
+      expect(mockSecurityNoteRepository.createSecurityNote).not.toHaveBeenCalled();
     });
 
     it("should handle error when sending notification fails", async () => {
@@ -720,7 +789,7 @@ describe("SecurityNoteService", () => {
       vi.mocked(coreUtils.sendIssueNotification).mockResolvedValue(undefined);
       mockV4.mockReturnValue("note-id-123");
 
-      const customExpiryDate = new Date("2024-12-31");
+      const customExpiryDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       const securityNote = {
         targetUsers: [{ accountId: "target-123", userName: "Target User" }],
         encryptionKeyHash: "key-hash",

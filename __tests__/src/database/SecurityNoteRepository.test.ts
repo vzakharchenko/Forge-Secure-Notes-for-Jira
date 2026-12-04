@@ -131,6 +131,18 @@ describe("SecurityNoteRepository", () => {
       expect(mockSelect).toHaveBeenCalled();
       expect(result).toEqual(mockResult);
     });
+
+    it("should scope to accountId when provided", async () => {
+      const mockResult = [{ issueId: "1", issueKey: "TEST-1", projectId: "P", projectKey: "PROJ" }];
+      const chain = createChainableMock(mockResult);
+      chain.groupBy = vi.fn().mockResolvedValue(mockResult);
+      mockSelect.mockReturnValue(chain);
+
+      const result = await repository.getIssuesAndProjects("user-123");
+
+      expect(chain.where).toHaveBeenCalled();
+      expect(result).toEqual(mockResult);
+    });
   });
 
   describe("getAllSecurityNotesByAccountId", () => {

@@ -100,7 +100,7 @@ export class SecurityNoteRepository {
       .limit(formatLimitOffset(limit));
   }
 
-  async getIssuesAndProjects(): Promise<
+  async getIssuesAndProjects(accountId: string | null = null): Promise<
     {
       issueId: string | null;
       issueKey: string | null;
@@ -115,7 +115,14 @@ export class SecurityNoteRepository {
       projectKey: securityNotes.projectKey,
     })
       .from(securityNotes)
-      .where(isNotNull(securityNotes.issueId))
+      .where(
+        accountId
+          ? and(
+              isNotNull(securityNotes.issueId),
+              or(eq(securityNotes.createdBy, accountId), eq(securityNotes.targetUserId, accountId)),
+            )
+          : isNotNull(securityNotes.issueId),
+      )
       .groupBy(
         securityNotes.issueId,
         securityNotes.issueKey,

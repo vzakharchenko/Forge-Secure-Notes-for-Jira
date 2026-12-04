@@ -12,7 +12,6 @@ import { GLOBAL_ROUTES } from "@src/modules/AuditGlobal/constants/Routes";
 import MyHistoryPage from "@src/modules/AuditGlobal/components/Pages/MyHistoryPage";
 import MyIssueHistoryPage from "@src/modules/AuditGlobal/components/Pages/MyIssueHistoryPage";
 import MyProjectHistoryPage from "@src/modules/AuditGlobal/components/Pages/MyProjectHistoryPage";
-import UserHistoryPage from "@src/modules/AuditGlobal/components/Pages/UserHistoryPage";
 import LinkPage from "@src/modules/AuditGlobal/components/Pages/LinkPage/LinkPage";
 
 const GlobalRoute = (props: { timezone: string }) => {
@@ -32,7 +31,6 @@ const GlobalRoute = (props: { timezone: string }) => {
         path={GLOBAL_ROUTES.myProject.route + "/*"}
         element={<MyProjectHistoryPage timezone={props.timezone} />}
       />
-      <Route path="/userHistory" element={<UserHistoryPage timezone={props.timezone} />} />
       <Route path={GLOBAL_ROUTES.record.route} element={<LinkPage />} />
       <Route
         path="*"

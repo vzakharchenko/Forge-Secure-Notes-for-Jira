@@ -50,6 +50,11 @@ export class JiraUserService {
       const response = await api
         .asApp()
         .requestJira(api.route`/rest/api/3/user?accountId=${userId}`);
+      if (!response.ok) {
+        // eslint-disable-next-line no-console
+        console.warn(`User lookup failed with status ${response.status}`);
+        return undefined;
+      }
       return await response.json();
     } catch (e) {
       // eslint-disable-next-line no-console
