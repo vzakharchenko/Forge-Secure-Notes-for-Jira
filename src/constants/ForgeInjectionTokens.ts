@@ -19,6 +19,7 @@ export const FORGE_INJECTION_TOKENS = {
   CreateSecurityNoteController: Symbol.for("CreateSecurityNoteController"),
   DeleteSecurityNoteController: Symbol.for("DeleteSecurityNoteController"),
   GetMySecurityNotesController: Symbol.for("GetMySecurityNotesController"),
+  RealtimeTokenController: Symbol.for("RealtimeTokenController"),
   ApplySchemaMigrationTrigger: Symbol.for("ApplySchemaMigrationTrigger"),
   DropSchemaMigrationTrigger: Symbol.for("DropSchemaMigrationTrigger"),
   FiveMinutesTrigger: Symbol.for("FiveMinutesTrigger"),

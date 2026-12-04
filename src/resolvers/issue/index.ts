@@ -4,6 +4,7 @@
 import Resolver from "@forge/resolver";
 import {
   GetMySecurityNotesController,
+  RealtimeTokenController,
   CreateSecurityNoteController,
   DeleteSecurityNoteController,
   OpenSecurityNoteController,
@@ -27,6 +28,7 @@ const ISSUE_BINDINGS = [
   { name: FORGE_INJECTION_TOKENS.CreateSecurityNoteController, bind: CreateSecurityNoteController },
   { name: FORGE_INJECTION_TOKENS.DeleteSecurityNoteController, bind: DeleteSecurityNoteController },
   { name: FORGE_INJECTION_TOKENS.GetMySecurityNotesController, bind: GetMySecurityNotesController },
+  { name: FORGE_INJECTION_TOKENS.RealtimeTokenController, bind: RealtimeTokenController },
 
   { name: FORGE_INJECTION_TOKENS.SecurityNoteService, bind: SecurityNoteService },
   { name: FORGE_INJECTION_TOKENS.OpenSecurityNoteController, bind: OpenSecurityNoteController },
@@ -43,6 +45,9 @@ const ISSUE_BINDINGS = [
 export const issue = withContainer(...ISSUE_BINDINGS)((container, resolver: Resolver) => {
   container
     .get<GetMySecurityNotesController>(FORGE_INJECTION_TOKENS.GetMySecurityNotesController)
+    .register(resolver, container);
+  container
+    .get<RealtimeTokenController>(FORGE_INJECTION_TOKENS.RealtimeTokenController)
     .register(resolver, container);
   container
     .get<CreateSecurityNoteController>(FORGE_INJECTION_TOKENS.CreateSecurityNoteController)

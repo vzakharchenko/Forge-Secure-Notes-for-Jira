@@ -8,12 +8,13 @@ import { ResolverNames } from "../../../../shared/ResolverNames";
 import { Request } from "@forge/resolver";
 import { SecurityNoteId } from "../../../../shared/dto";
 import * as controllers from "../../../../src/controllers";
-import { publishGlobal } from "@forge/realtime";
+import { publishGlobal, signRealtimeToken } from "@forge/realtime";
 import { SHARED_EVENT_NAME } from "../../../../shared/Types";
 import { IssueContext } from "../../../../src/core";
 
 vi.mock("@forge/realtime", () => ({
   publishGlobal: vi.fn(),
+  signRealtimeToken: vi.fn(),
 }));
 
 describe("DeleteSecurityNoteController", () => {
@@ -77,6 +78,7 @@ describe("DeleteSecurityNoteController", () => {
       ];
       vi.mocked(mockSecurityNoteService.deleteSecurityNote).mockResolvedValue(undefined);
       vi.mocked(mockSecurityNoteService.getMySecurityNoteIssue).mockResolvedValue(mockNotes as any);
+      vi.mocked(signRealtimeToken).mockResolvedValue({ token: "signed-token" } as any);
       vi.mocked(publishGlobal).mockResolvedValue(undefined);
       // Set mock for getAppContext using spyOn
       const mockAppContext = {
@@ -89,7 +91,11 @@ describe("DeleteSecurityNoteController", () => {
 
       expect(result).toEqual({ result: mockNotes });
       expect(mockSecurityNoteService.deleteSecurityNote).toHaveBeenCalledWith(validNoteId);
-      expect(publishGlobal).toHaveBeenCalledWith(SHARED_EVENT_NAME, "issue-123");
+      expect(publishGlobal).toHaveBeenCalledWith(
+        "notes-issue-issue-123",
+        { type: SHARED_EVENT_NAME },
+        { token: "signed-token" },
+      );
       expect(mockSecurityNoteService.getMySecurityNoteIssue).toHaveBeenCalledTimes(1);
     });
 

@@ -3,12 +3,13 @@
 
 // libs
 import React, { useEffect, useMemo, useState } from "react";
-import { realtime, router } from "@forge/bridge";
+import { router } from "@forge/bridge";
 
 // helpers
 import { useFetchNotes } from "@src/modules/IssueSection/hooks/useFetchNotes";
 import { useCreateNote } from "@src/modules/IssueSection/hooks/useCreateNote";
 import { useDeleteNote } from "@src/modules/IssueSection/hooks/useDeleteNote";
+import { useNotesRealtime } from "@src/modules/IssueSection/hooks/useNotesRealtime";
 import { queryClient } from "@src/shared/utils/queryClient";
 import { showNewIssueModal } from "@src/utils/ModalUtils";
 
@@ -17,7 +18,6 @@ import { NewSecurityNote } from "@shared/dto/NewSecurityNote";
 import { ViewMySecurityNotes } from "@shared/responses/ViewMySecurityNotes";
 
 // constants
-import { SHARED_EVENT_NAME } from "@shared/Types";
 import { NOTES_QUERY_KEYS } from "@src/shared/constants/queryKeys";
 
 // components
@@ -34,15 +34,11 @@ import SecretPage from "../AuditGlobal/components/Pages/LinkPage/SecretPage";
 function IssueSection({
   accountId,
   appUrl,
-  issueId,
-  issueKey,
   timezone,
   customerRequest,
 }: Readonly<{
   accountId: string;
   appUrl: string;
-  issueId: string;
-  issueKey: string;
   timezone: string;
   customerRequest?: CustomerRequest;
 }>) {
@@ -53,21 +49,17 @@ function IssueSection({
   const [showSecret, setShowSecret] = useState<string>();
 
   useEffect(() => {
-    const globalSubscription = realtime.subscribeGlobal(SHARED_EVENT_NAME, async (payload) => {
-      if (payload === issueId || payload === issueKey) {
-        await queryClient.refetchQueries({ queryKey: NOTES_QUERY_KEYS.LIST });
-      }
-    });
     const records = incomingNotes.filter(
       (t) => t.status === "NEW" && t.targetUser.accountId === accountId,
     );
     if (records.length === 1) {
       setShowSecret(records[0].id);
     }
-    return () => {
-      globalSubscription.then((s) => s.unsubscribe());
-    };
   }, []);
+
+  useNotesRealtime(() => {
+    void queryClient.refetchQueries({ queryKey: NOTES_QUERY_KEYS.LIST });
+  });
 
   const { incomingNotes, sentNotes } = useMemo(
     () =>

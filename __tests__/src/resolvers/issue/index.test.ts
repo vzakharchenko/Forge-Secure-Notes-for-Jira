@@ -24,11 +24,11 @@ describe("issue resolver", () => {
     vi.clearAllMocks();
   });
 
-  it("should register all five controllers", () => {
+  it("should register all six controllers", () => {
     issue(mockResolver);
 
-    // Verify that all five controllers are registered
-    expect(mockDefine).toHaveBeenCalledTimes(5);
+    // Verify that all six controllers are registered
+    expect(mockDefine).toHaveBeenCalledTimes(6);
   });
 
   it("should register GetMySecurityNotesController", () => {
@@ -36,19 +36,19 @@ describe("issue resolver", () => {
 
     // The resolver.define should be called with the function name from GetMySecurityNotesController
     // We can't directly check which controller called define, but we can verify the count
-    expect(mockDefine).toHaveBeenCalledTimes(5);
+    expect(mockDefine).toHaveBeenCalledTimes(6);
   });
 
   it("should register CreateSecurityNoteController", () => {
     issue(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(5);
+    expect(mockDefine).toHaveBeenCalledTimes(6);
   });
 
   it("should register DeleteSecurityNoteController", () => {
     issue(mockResolver);
 
-    expect(mockDefine).toHaveBeenCalledTimes(5);
+    expect(mockDefine).toHaveBeenCalledTimes(6);
   });
 
   it("should pass resolver and container to register method", () => {
@@ -66,6 +66,9 @@ describe("issue resolver", () => {
       register: vi.fn(),
     };
     const mockFetchController = {
+      register: vi.fn(),
+    };
+    const mockRealtimeTokenController = {
       register: vi.fn(),
     };
 
@@ -86,6 +89,9 @@ describe("issue resolver", () => {
       }
       if (serviceIdentifier === FORGE_INJECTION_TOKENS.FetchSecurityNoteController) {
         return mockFetchController as any;
+      }
+      if (serviceIdentifier === FORGE_INJECTION_TOKENS.RealtimeTokenController) {
+        return mockRealtimeTokenController as any;
       }
       // For other services, return a mock object
       return {} as any;
@@ -124,6 +130,8 @@ describe("issue resolver", () => {
       expect.any(Container), // container
     );
 
+    expect(mockRealtimeTokenController.register).toHaveBeenCalledTimes(1);
+
     // Restore original implementation
     Container.prototype.get = originalGet;
   });
@@ -134,7 +142,7 @@ describe("issue resolver", () => {
     issue(mockResolver);
 
     // Verify that bind was called (which means container was created and bindings were set up)
-    // We expect 13 bindings (5 controllers + 8 services)
-    expect(bindSpy).toHaveBeenCalledTimes(13);
+    // We expect 14 bindings (6 controllers + 8 services)
+    expect(bindSpy).toHaveBeenCalledTimes(14);
   });
 });

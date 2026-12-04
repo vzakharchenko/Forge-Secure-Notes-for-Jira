@@ -4,3 +4,4 @@
 export { CreateSecurityNoteController } from "./CreateSecurityNoteController";
 export { DeleteSecurityNoteController } from "./DeleteSecurityNoteController";
 export { GetMySecurityNotesController } from "./GetMySecurityNotesController";
+export { RealtimeTokenController } from "./RealtimeTokenController";

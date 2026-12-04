@@ -9,7 +9,6 @@ import { BootstrapService } from "../../../src/services";
 import { SecurityStorage } from "../../../src/storage";
 import { getAppContext } from "../../../src/controllers";
 import * as coreUtils from "../../../src/core";
-import { publishGlobal } from "@forge/realtime";
 
 // Mock dependencies
 vi.mock("../../../src/database", () => ({
@@ -42,10 +41,7 @@ vi.mock("../../../src/core", () => ({
   sendIssueNotification: vi.fn(),
   sendNoteDeletedNotification: vi.fn(),
   isIssueContext: vi.fn(),
-}));
-
-vi.mock("@forge/realtime", () => ({
-  publishGlobal: vi.fn(),
+  publishNotesChanged: vi.fn(),
 }));
 
 const mockV4 = vi.fn();
@@ -1131,7 +1127,6 @@ describe("SecurityNoteService", () => {
       vi.mocked(mockSecurityStorage.getPayload).mockResolvedValue("encrypted-data");
       vi.mocked(mockSecurityStorage.deletePayload).mockResolvedValue(undefined);
       vi.mocked(mockSecurityNoteRepository.viewSecurityNote).mockResolvedValue(undefined);
-      vi.mocked(publishGlobal).mockResolvedValue({} as any);
 
       const result = await service.getSecuredData("note-1", "key");
 
@@ -1146,7 +1141,7 @@ describe("SecurityNoteService", () => {
       expect(mockSecurityStorage.getPayload).toHaveBeenCalledWith("note-1");
       expect(mockSecurityStorage.deletePayload).toHaveBeenCalledWith("note-1");
       expect(mockSecurityNoteRepository.viewSecurityNote).toHaveBeenCalledWith("note-1");
-      expect(publishGlobal).toHaveBeenCalled();
+      expect(coreUtils.publishNotesChanged).toHaveBeenCalledWith("issue-123");
     });
 
     it("should return undefined when note not found and perform hash calculation to prevent timing attacks", async () => {
@@ -1257,7 +1252,7 @@ describe("SecurityNoteService", () => {
       );
     });
 
-    it("should handle null issueId when publishing global event", async () => {
+    it("should pass no issue to the realtime helper when the note has no issue", async () => {
       const mockContext = {
         accountId: "user-123",
       };
@@ -1280,12 +1275,11 @@ describe("SecurityNoteService", () => {
       vi.mocked(mockSecurityStorage.getPayload).mockResolvedValue("encrypted-data");
       vi.mocked(mockSecurityStorage.deletePayload).mockResolvedValue(undefined);
       vi.mocked(mockSecurityNoteRepository.viewSecurityNote).mockResolvedValue(undefined);
-      vi.mocked(publishGlobal).mockResolvedValue({} as any);
 
       const result = await service.getSecuredData("note-1", "key");
 
       expect(result).toBeDefined();
-      expect(publishGlobal).toHaveBeenCalledWith(expect.any(String), "");
+      expect(coreUtils.publishNotesChanged).toHaveBeenCalledWith(null);
     });
 
     it("should use consistent error message that does not reveal note existence or creator name", async () => {
