@@ -5,7 +5,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ActualResolver } from "../../../src/controllers";
 import { Request } from "@forge/resolver";
 import { Container } from "inversify";
-import { ContextService, KVSSchemaMigrationService, AnalyticService } from "../../../src/services";
+import {
+  ContextService,
+  KVSSchemaMigrationService,
+  AnalyticService,
+  BootstrapService,
+} from "../../../src/services";
 import { FORGE_SQL_ORM } from "../../../src/database";
 import { applicationContext } from "../../../src/controllers";
 import { FORGE_INJECTION_TOKENS } from "../../../src/constants";
@@ -37,6 +42,12 @@ class TestResolver extends ActualResolver<ErrorResponse> {
 
   async response(): Promise<ErrorResponse> {
     return this.mockResponse;
+  }
+}
+
+class AdminTestResolver extends TestResolver {
+  protected override requiresAdmin(): boolean {
+    return true;
   }
 }
 
@@ -126,6 +137,55 @@ describe("ActualResolver", () => {
       expect(result).toEqual(mockResponse);
       expect(mockKvsSchemaMigrationService.isLatestVersion).toHaveBeenCalled();
       expect(mockApplySchemaMigrationHandler).not.toHaveBeenCalled();
+    });
+
+    describe("requiresAdmin", () => {
+      let mockBootstrapService: BootstrapService;
+
+      beforeEach(() => {
+        mockBootstrapService = { isAdmin: vi.fn() } as unknown as BootstrapService;
+        container
+          .bind(FORGE_INJECTION_TOKENS.BootstrapService)
+          .toConstantValue(mockBootstrapService);
+        vi.mocked(mockKvsSchemaMigrationService.isLatestVersion).mockResolvedValue(true);
+        vi.mocked(mockContextService.getContext).mockReturnValue({ cloudId: "cloud-123" } as any);
+        vi.mocked(FORGE_SQL_ORM.executeWithMetadata).mockImplementation(async (fn, callback) => {
+          const result = await fn();
+          await callback(500, 100, vi.fn());
+          return result;
+        });
+      });
+
+      it("should run the resolver for an admin", async () => {
+        vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(true);
+        const response = { isError: false, result: "ok" };
+        new AdminTestResolver(response).register(mockResolver, container);
+        const handler = vi.mocked(mockResolver.define).mock.calls[0][1];
+
+        expect(await handler(mockRequest)).toEqual(response);
+      });
+
+      it("should reject a non-admin before response runs", async () => {
+        vi.mocked(mockBootstrapService.isAdmin).mockResolvedValue(false);
+        const resolver = new AdminTestResolver({ isError: false });
+        const responseSpy = vi.spyOn(resolver, "response");
+        resolver.register(mockResolver, container);
+        const handler = vi.mocked(mockResolver.define).mock.calls[0][1];
+
+        const result = await handler(mockRequest);
+
+        expect(result).toMatchObject({ isError: true, errorType: "NO_PERMISSION" });
+        expect(responseSpy).not.toHaveBeenCalled();
+      });
+
+      it("should not check admin for a regular resolver", async () => {
+        new TestResolver({ isError: false }).register(mockResolver, container);
+        const handler = vi.mocked(mockResolver.define).mock.calls[0][1];
+
+        await handler(mockRequest);
+
+        expect(mockBootstrapService.isAdmin).not.toHaveBeenCalled();
+      });
     });
 
     it("should return installation error when migration fails", async () => {

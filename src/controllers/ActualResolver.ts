@@ -5,7 +5,12 @@ import "reflect-metadata";
 import Resolver, { Request } from "@forge/resolver";
 import { ErrorResponse } from "../../shared/Types";
 import { applicationContext, ApplySchemaMigrationTrigger } from ".";
-import { ContextService, KVSSchemaMigrationService, AnalyticService } from "../services";
+import {
+  ContextService,
+  KVSSchemaMigrationService,
+  AnalyticService,
+  BootstrapService,
+} from "../services";
 import { FORGE_SQL_ORM } from "../database";
 import { Container } from "inversify";
 import { FORGE_INJECTION_TOKENS } from "../constants";
@@ -13,6 +18,15 @@ import { FORGE_INJECTION_TOKENS } from "../constants";
 export abstract class ActualResolver<T extends ErrorResponse> {
   abstract functionName(): string;
   abstract response(req: Request): Promise<T>;
+
+  /**
+   * Resolvers are not permission-checked by Forge: a resolver can be called by any user who can
+   * load a module that uses its function. Override and return `true` for a resolver that only
+   * Jira administrators may call; `register` then rejects everybody else before `response` runs.
+   */
+  protected requiresAdmin(): boolean {
+    return false;
+  }
 
   register(resolver: Resolver, container: Container): void {
     resolver.define(this.functionName(), async (req: Request) => {
@@ -40,6 +54,18 @@ export abstract class ActualResolver<T extends ErrorResponse> {
                   message: "Please wait, installation in progress",
                 };
               }
+            }
+            if (
+              this.requiresAdmin() &&
+              !(await container
+                .get<BootstrapService>(FORGE_INJECTION_TOKENS.BootstrapService)
+                .isAdmin())
+            ) {
+              return {
+                isError: true,
+                errorType: "NO_PERMISSION",
+                message: "Permission denied",
+              };
             }
             return this.response(req);
           },

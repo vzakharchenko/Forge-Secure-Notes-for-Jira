@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Container } from "inversify";
 import Resolver from "@forge/resolver";
 import { global } from "../../../../src/resolvers";
-import { AuditUsersController } from "../../../../src/controllers";
+import { ActualResolver, AuditUsersController } from "../../../../src/controllers";
 import { FORGE_INJECTION_TOKENS } from "../../../../src/constants";
 
 // Mock @forge/resolver
@@ -48,6 +48,21 @@ describe("global resolver", () => {
     global(mockResolver);
 
     expect(mockDefine).toHaveBeenCalledTimes(7);
+  });
+
+  it("should not register any admin-only controller", () => {
+    const registered: any[] = [];
+    const registerSpy = vi.spyOn(ActualResolver.prototype, "register").mockImplementation(function (
+      this: any,
+    ) {
+      registered.push(this);
+    });
+
+    global(mockResolver);
+
+    expect(registered.length).toBeGreaterThan(0);
+    expect(registered.filter((c) => c.requiresAdmin())).toEqual([]);
+    registerSpy.mockRestore();
   });
 
   it("should NOT register AuditUsersController (admin-only resolver)", () => {
