@@ -83,6 +83,7 @@ describe("FORGE_INJECTION_TOKENS", () => {
       "CreateSecurityNoteController",
       "DeleteSecurityNoteController",
       "GetMySecurityNotesController",
+      "RealtimeTokenController",
       "ApplySchemaMigrationTrigger",
       "DropSchemaMigrationTrigger",
       "FiveMinutesTrigger",

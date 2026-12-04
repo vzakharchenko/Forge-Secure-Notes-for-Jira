@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025 Trust Logic / Vasyl Zakharchenko
 // SPDX-License-Identifier: BUSL-1.1
 
-import { SecurityNoteStatus, SHARED_EVENT_NAME } from "../../shared/Types";
+import { SecurityNoteStatus } from "../../shared/Types";
 import { getAppContext, withAppContext } from "../controllers";
 import { NewSecurityNote } from "../../shared/dto";
 import { InferInsertModel, InferSelectModel } from "drizzle-orm";
@@ -13,6 +13,7 @@ import {
   sendNoteDeletedNotification,
   isIssueContext,
   IssueContext,
+  publishNotesChanged,
 } from "../core";
 import { v4 } from "uuid";
 import {
@@ -23,7 +24,6 @@ import {
   UserViewInfoType,
   ViewMySecurityNotes,
 } from "../../shared/responses";
-import { publishGlobal } from "@forge/realtime";
 import { inject, injectable } from "inversify";
 import { FORGE_INJECTION_TOKENS } from "../constants";
 import { CurrentUser, JiraUserService } from "../jira";
@@ -223,7 +223,7 @@ export class SecurityNoteService {
 
     await this.securityStorage.deletePayload(securityNoteId);
     await this.securityNoteRepository.viewSecurityNote(securityNoteId);
-    await publishGlobal(SHARED_EVENT_NAME, sn.issueId ?? "");
+    await publishNotesChanged(sn.issueId);
     return {
       id: sn.id,
       iv: sn.iv,

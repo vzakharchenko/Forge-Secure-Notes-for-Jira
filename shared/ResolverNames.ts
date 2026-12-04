@@ -13,4 +13,5 @@ export enum ResolverNames {
   AUDIT_DATA_PER_ISSUE = "auditDataPerIssue",
   AUDIT_DATA_PER_PROJECT = "auditDataPerProject",
   BOOTSTRAP = "bootstrap",
+  REALTIME_TOKEN = "realtimeToken",
 }

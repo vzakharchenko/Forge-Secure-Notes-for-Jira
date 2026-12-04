@@ -17,6 +17,7 @@ describe("ResolverNames", () => {
     expect(ResolverNames.AUDIT_DATA_PER_ISSUE).toBe("auditDataPerIssue");
     expect(ResolverNames.AUDIT_DATA_PER_PROJECT).toBe("auditDataPerProject");
     expect(ResolverNames.BOOTSTRAP).toBe("bootstrap");
+    expect(ResolverNames.REALTIME_TOKEN).toBe("realtimeToken");
   });
 
   it("should have all values as strings", () => {
