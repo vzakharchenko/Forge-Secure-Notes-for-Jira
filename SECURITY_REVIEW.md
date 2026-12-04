@@ -1,8 +1,9 @@
 # Security Review: Forge Secure Notes for Jira
 
-**Review Date:** January 24, 2026  
-**Application:** Forge Secure Notes for Jira  
-**Platform:** Atlassian Forge (Runs on Atlassian)
+**Review Date:** December 4, 2026 (previous review: January 24, 2026)  
+**Application:** Forge Secure Notes for Jira (v1.1.4, commit `5b04e9f`)  
+**Platform:** Atlassian Forge (Runs on Atlassian)  
+**Scope:** Application source (`src/`, `shared/`, `static/src/`), `manifest.yml`, dependency audit, repository hygiene. **CI/CD configuration (`.github/`) was explicitly out of scope.**
 
 ---
 
@@ -10,9 +11,22 @@
 
 This security review evaluates the **Forge Secure Notes for Jira** application, a zero-trust, client-side encrypted secure messaging system built on the Atlassian Forge platform. The application enables users to share sensitive information within Jira issues using ephemeral, encrypted notes with out-of-band key exchange.
 
-**Overall Security Posture:** ✅ **STRONG**
+**Overall Security Posture:** ✅ **GOOD** (previously rated STRONG)
 
-The application demonstrates a well-architected security model with multiple layers of protection, proper cryptographic implementations, and comprehensive access controls. The zero-trust architecture ensures that even the application developer cannot access encrypted content.
+The core design (client-side encryption, split key/data model, account-bound verification hash, server-side authorization on every resolver) is sound, and no critical or high-severity vulnerability was found. Since the January review, admin-only resolvers have been hardened (`requiresAdmin()` enforced in the resolver base class, `AuditUsersController` restricted to admins, with tests), note creation limits were tightened (max 5 recipients, max 3 months custom expiry), and the issue panel received a signed, issue-scoped realtime channel that carries no note data.
+
+The re-review found **no critical/high issues, 3 medium and several low findings**. The most relevant: protection of `encryption_key_hash`/`iv`/`salt` in the Rovo agent relies on the LLM prompt only (M1), CSV formula injection in the audit export (M2), and no throttling of key-verification attempts (M3). Several statements of the previous review were too optimistic and are corrected below (marked **Corrected**).
+
+### Changes since the previous review
+
+| Area                         | Status                                                                                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin-only resolvers         | ✅ Improved – `ActualResolver.requiresAdmin()` enforced before `response()`; `AuditUsersController` admin-only; service-level checks retained |
+| Note creation limits         | ✅ Improved – `targetUsers` max 5, custom expiry capped at 3 months and must be in the future                                                  |
+| Realtime updates             | ✅ New – per-issue signed channel (`@forge/realtime`), subscribe token derived from Forge context, payload-free ping                           |
+| Key derivation               | ✅ Improved – purpose-separated keys (encrypt vs. verify), 200k-iteration base key (see §2.1)                                                 |
+| Expired-note read protection | ✅ Verified – `getSecurityNode` filters `expiry_date >= now` and `status = NEW`                                                                |
+| Dependency findings          | ⚠️ New advisories (see §11)                                                                                                                    |
 
 ---
 
@@ -76,28 +90,39 @@ The application demonstrates a well-architected security model with multiple lay
 
 **Implementation:**
 
-- **Algorithm:** AES-GCM (Authenticated Encryption)
-- **Key Derivation:** PBKDF2 with SHA-256
-- **Key Size:** 32 bytes (256 bits)
-- **IV Generation:** Random per message
-- **Salt:** Random per message
+- **Algorithm:** AES-256-GCM (authenticated encryption), 12-byte random IV, 16-byte random salt per message
+- **Key generation:** "Generate New Key" uses `crypto.getRandomValues` (32 bytes / 256 bit) — `helpers.ts`
+- **Key derivation (client):**
+  1. `salt = PBKDF2(description, accountId, 100k)`
+  2. `baseKey = PBKDF2(userKey, salt, 200k)`
+  3. `keyForEncryption = PBKDF2(baseKey, "forge-secure-note:v1:encrypt", 1k)` → AES password (then PBKDF2 100k → AES key)
+  4. `keyForServer = PBKDF2(baseKey, "forge-secure-note:v1:verify", 1k)` → sent to the server for verification only
+- **Server-side verification hash:** `PBKDF2(keyForServer, recipientAccountId, 100k)` (`calculateSaltHash`)
 
 **Security Properties:**
 
 - ✅ Encryption occurs **before** data leaves the client
-- ✅ Backend never receives plaintext content
+- ✅ Backend never receives plaintext content or the user key
+- ✅ **Purpose separation:** the value the server sees (`verify`) cannot be used to derive the AES key (`encrypt`), so a server/DB compromise does not yield decryption material
 - ✅ Encryption keys are **never stored** on backend
-- ✅ Keys are generated by user and shared out-of-band
+- ✅ Keys are generated by the app's CSPRNG and shared out-of-band
 
 **Evidence:**
 
 ```typescript
-// static/src/shared/utils/encode.ts
-// Encryption happens client-side using Web Crypto API
-// Key derivation uses PBKDF2 with proper iterations
+// static/src/modules/SecureNoteModal/SecureNoteFormContainer/SecureNoteFormContainer.tsx:47-59
+// static/src/shared/utils/encode.ts (AES-GCM, PBKDF2-SHA256)
 ```
 
-**Recommendation:** ✅ Implementation is cryptographically sound. Consider documenting minimum key length requirements for user-generated keys.
+**Corrected:** the previous review described a single PBKDF2 derivation; the actual scheme is the layered, purpose-separated one above (stronger).
+
+**Residual notes:**
+
+- The user can still type/paste their own key; there is no minimum length/entropy check (§13.4 L2).
+- `description` (non-secret, stored in plaintext) is part of the salt derivation. Acceptable (a salt need not be secret), but the description cannot change after creation without breaking decryption.
+- Iteration counts differ by use (27k default in `calculateHash`, 80k in key generation, 100k–200k elsewhere); document them.
+
+**Recommendation:** ✅ Implementation is cryptographically sound.
 
 ### 2.2 Key Management
 
@@ -207,29 +232,42 @@ if (!(await this.bootstrapService.isAdmin()) && context.accountId !== accountId)
 }
 ```
 
-**Recommendation:** ✅ Properly implemented. Consider adding audit logging for unauthorized access attempts.
+**Additional verification (this review):**
+
+- Issue panel resolvers take the issue **from the Forge context**, never from the request (`getMySecurityNoteIssue`, `createSecurityNote`, `RealtimeTokenController`), so a user cannot create/list notes or obtain a realtime token for an arbitrary issue.
+- `getSecuredData` / `isValidLink` authorize on `targetUserId === accountId`; unauthorized and non-existent notes are indistinguishable (`PERMISSION_ERROR_OBJECT` / `{ valid: false }`).
+- Audit queries by issue/project/account and "issues and projects" apply the `created_by OR target_user_id` filter for non-admins (repository + service level).
+- Reading an expired note is blocked even before the 5-minute expiry trigger runs (`getSecurityNode` filters by `expiry_date` and `status = NEW`).
+
+**Limitations:**
+
+- `createSecurityNote` does not check that a recipient `accountId` exists, is active, or can browse the issue; `targetUserName` falls back to the client-supplied `userName` when the Jira lookup fails (§13.4 L1).
+- The portal module (`jiraServiceManagement:portalRequestDetail`, `unlicensedAccess: customer, unlicensed`) lets customers create notes for any account ID they can obtain.
+
+**Recommendation:** ✅ Properly implemented. Consider audit logging for unauthorized access attempts and for **admin** reads of other users' history (not logged today).
 
 ### 3.2 Admin Access Control
 
-**Status:** ✅ **SECURE**
+**Status:** ✅ **SECURE** (improved since the previous review)
 
 **Implementation:**
 
-- Admin checks use `JiraUserService.isJiraAdmin()` which calls Jira permissions API
-- Admin-only features properly gated:
-  - User History audit page
-  - Full access to all notes in Rovo queries
-- Non-admin users cannot bypass admin checks
+- Admin checks use `JiraUserService.isJiraAdmin()` (`ADMINISTER` / `SYSTEM_ADMIN` via `/mypermissions`) and **fail closed** (any error → not admin).
+- Forge does not permission-check resolvers, so `ActualResolver.register()` supports `requiresAdmin()`, rejecting non-admins with `NO_PERMISSION` **before** `response()` runs. `AuditUsersController` (list of all users) uses it.
+- Defense in depth: `SecurityNoteService.getSecurityNoteUsers()` and `getSecurityNoteByAccountId()` re-check admin status, and the global (non-admin) resolver does not register the all-users controller.
+- Admin-only features: User History page; full access in Rovo queries and in issue/project audit pages.
+- Covered by unit tests (`__tests__/src/resolvers/*`, `AuditUsersController.test.ts`).
 
 **Evidence:**
 
 ```typescript
-// src/services/RovoService.ts:58
-const isAdmin = await this.jiraUserService.isJiraAdmin();
-// RLS condition: .addRlsCondition(async () => !isAdmin)
+// src/controllers/ActualResolver.ts
+if (this.requiresAdmin() && !(await bootstrapService.isAdmin())) {
+  return { isError: true, errorType: "NO_PERMISSION", message: "Permission denied" };
+}
 ```
 
-**Recommendation:** ✅ Correctly implemented. Admin checks are performed server-side and cannot be bypassed.
+**Recommendation:** ✅ Correctly implemented. Keep every new admin-only resolver on `requiresAdmin()`. `AuditUserController` (per-user history) relies on the service-level check only.
 
 ### 3.3 Note Deletion Authorization
 
@@ -285,7 +323,12 @@ description!: string;
 const validationErrors = await validate(entity, { stopAtFirstError: true });
 ```
 
-**Recommendation:** ✅ Good. Runtime validation is essential since TypeScript types don't exist at runtime.
+**Gaps found:**
+
+- `targetUsers` items (`accountId`, `userName`) are not validated per element (no `@ValidateNested`, length or format); `expiry` for non-custom notes accepts any 2–24 character string and silently falls back to 10 days.
+- `SecurityAccountId.accountId` and `IssueIdWithPagination.issueId` are only length-checked (safe: parameterized and results are access-filtered).
+
+**Recommendation:** ✅ Good baseline; add the missing limits (L1).
 
 ### 4.2 Frontend Validation
 
@@ -356,9 +399,10 @@ const settings = await rovoIntegration
   );
 ```
 
-**Note:** The Rovo integration uses `forge-sql-orm` library which implements the "Guard + Guide" pattern with AST analysis, EXPLAIN verification, and metadata checks as described in the community article.
+**Note:** The Rovo integration uses the `forge-sql-orm` library which implements the "Guard + Guide" pattern with AST analysis, EXPLAIN verification, and metadata checks. **These guards live in the library and could not be re-verified in this review:** the locally installed `node_modules/forge-sql-orm` is 2.2.7 and has no Rovo API, while `package.json` requires `^2.2.8` (run `npm ci` and re-check).
 
-**Recommendation:** ✅ Excellent multi-layer protection. The combination of AST analysis, EXPLAIN verification, and metadata checks provides strong defense against SQL injection and unauthorized data access.
+
+**Recommendation:** ✅ Strong multi-layer protection in principle.
 
 ---
 
@@ -384,7 +428,12 @@ async savePayload(id: string, payload: string): Promise<void> {
 }
 ```
 
-**Recommendation:** ✅ Properly uses Forge KVS secrets API for encrypted storage.
+**Additional observations:**
+
+- The one-time read is **not atomic**: `getSecuredData` does `getPayload` → `deletePayload` → `viewSecurityNote`. Two concurrent requests by the *authorized recipient with the correct key* could both receive the ciphertext (low impact: same party, key still required).
+- The payload is deleted *before* the client confirms decryption; a network failure after the call destroys the note (availability, by design).
+
+**Recommendation:** ✅ Properly uses Forge KVS secrets API. 
 
 ### 5.2 Metadata Storage
 
@@ -430,6 +479,7 @@ await this.securityNoteRepository.viewSecurityNote(securityNoteId);
 ### 5.4 Sender Key Fallback (sessionStorage)
 
 **Status:** ✅ **SECURE** — Use of sessionStorage does not lower application security.
+
 
 **Purpose:** When the sender does not copy the key at creation time (copying is detected by the key field or copy button), the encryption key is stored in the sender's browser **only as a fallback** so they can retrieve and copy it later from the same session (e.g. from the "Sent" notes panel).
 
@@ -528,22 +578,10 @@ if (!sn) {
 
 **Implementation:**
 
-- Exceptions caught and converted to generic error responses
-- No stack traces or internal details exposed to users
-- SQL errors logged server-side but not exposed to clients
+- Exceptions are caught and converted to error responses; no stack traces are returned to users.
+- SQL errors are logged server-side.
 
-**Evidence:**
-
-```typescript
-// src/core/decorators/ExceptionHandlerDecorator.ts:29-33
-return {
-  isError: true,
-  errorType: "GENERAL",
-  message: error.message, // ← Generic message, no stack trace
-};
-```
-
-**Recommendation:** ✅ Properly implemented. Sensitive error details are not exposed.
+**Recommendation:** ✅ Properly implemented.
 
 ### 6.3 Logging
 
@@ -711,21 +749,21 @@ return {
 
 ### 10.2 Sensitive Field Protection
 
-**Status:** ✅ **SECURE**
+**Status:** ⚠️ **PARTIAL** (corrected from ✅ — see M1)
 
-**Protected Fields:**
+**Protected Fields (intended):**
 
-- `encryption_key_hash`: Never exposed in queries
-- `iv`, `salt`: Never exposed in queries
-- Encryption key: Never stored, never exposed
+- `encryption_key_hash`, `iv`, `salt`: must never be returned by Rovo queries
+- Encryption key: never stored, never exposed
 
-**Implementation:**
+**Implementation (what the code actually does):**
 
-- Rovo prompt explicitly prohibits selecting sensitive fields
-- Backend validation ensures sensitive fields not in results
-- Metadata checks verify field origins
+- The Rovo **prompt** in `manifest.yml` says "NEVER select: encryption_key_hash, iv, salt".
+- `RovoService.runSecurityNotesQuery` configures RLS (`created_by` / `target_user_id`) but **no column allow/deny list**; the schema given to the model in the prompt includes those three columns.
+- The SQL is produced by an LLM from user text *and* from data it reads (descriptions are free text), so a prompt is not a security boundary. A user can ask for or inject `SELECT encryption_key_hash, iv, salt ...`. Non-admins can reach their own rows; admins can reach all rows.
+- Impact is limited: the stored hash is a doubly-derived, purpose-separated value and the ciphertext is in KVS, not SQL. For a weak user-chosen key, hash + iv + salt would allow offline guessing of the verification value (not decryption by itself, but it confirms a guess without the server's online path).
 
-**Recommendation:** ✅ Properly protected.
+**Recommendation:** Enforce a column deny-list in code (e.g. a SQL view/`SELECT` allow-list, or reject results containing those columns in `RovoService`), and remove the three columns from the prompt schema.
 
 ### 10.3 AI-Powered Anomaly Detection
 
@@ -802,7 +840,16 @@ The application includes an advanced AI-powered anomaly detection system using R
 - `package.json` includes security scanning
 - Knip used to reduce attack surface
 
-**Recommendation:** ✅ Good practices. Ensure dependencies are regularly updated.
+**`npm audit --omit=dev` results (December 4, 2026):**
+
+| Package                                        | Where                                  | Severity | Notes                                                                                                                             |
+| ---------------------------------------------- | -------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `glob` 13.0.5–14.0.5 (GHSA-qxr8-q827-836c)    | backend and `static/`                  | moderate | `ignore` patterns lack brace-expansion limit; build/tooling use, not reachable with user input. `npm audit fix` available.       |
+| `prosemirror-view` <1.42.3 (GHSA-c8x8-7fp4-3x9w) | `static/` via `@forge/bridge` → `@atlaskit/adf-schema` → `@atlaskit/editor-prosemirror` | high (5 findings in chain) | XSS in paste handling of a rich-text editor. The app does not render a ProseMirror editor, so not reachable today; track the `@forge/bridge` upgrade. |
+
+Note: the installed `node_modules/forge-sql-orm` (2.2.7) differs from `package.json` (`^2.2.8`); run `npm ci` before releases so the audited and the shipped trees are identical.
+
+**Recommendation:** ✅ Good practices. Apply `npm audit fix` for `glob`, upgrade `@forge/bridge` when a fixed chain is available, and keep the lockfile in sync.
 
 ### 11.2 Third-Party Libraries
 
@@ -867,26 +914,24 @@ The application includes an advanced AI-powered anomaly detection system using R
 
 **None identified.** ✅
 
-### 13.3 Medium Priority Recommendations
+### 13.3 Medium Priority Findings
 
-1. **Log Monitoring:**
-   - ⚠️ Consider adding automated log scanning to detect accidental sensitive data logging
-   - ⚠️ Document log retention policies explicitly
+| ID  | Finding                                                                                          | Location                                                              | Recommendation                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| M1  | Sensitive columns (`encryption_key_hash`, `iv`, `salt`) are protected from Rovo only by the LLM prompt; no code-level column restriction (§10.2) | `manifest.yml` (prompt), `src/services/RovoService.ts`          | Enforce a column deny-list/allow-list in code; remove the columns from the prompt schema.                                |
+| M2  | **CSV formula injection** in all audit exports: free-text `description` and display names are written as-is (only quote-escaped). A value like `=HYPERLINK(...)` executes when an admin opens the export in Excel/Sheets | `static/src/utils/csvUtils.ts` (`escapeCsvField`)                     | Prefix cells starting with `= + - @ \t \r` with `'`; add a test.                                                          |
+| M3  | No throttling/lockout for key-verification attempts. Only the recipient can try, and each try costs a PBKDF2, but a user-typed weak key can be guessed online without limit, and the note is not invalidated | `SecurityNoteService.getSecuredData`                                  | Count failed attempts per note (e.g. delete/lock after N failures) and notify the sender; enforce key strength (L2).      |
 
-2. **Key Strength:**
-   - ⚠️ Consider documenting minimum key length/entropy requirements for user-generated keys
-   - ⚠️ Consider adding client-side key strength indicator
+### 13.4 Low Priority Findings
 
-**Note:** Anomaly detection is already implemented via Rovo AI (see Section 10.3). The system can autonomously detect suspicious patterns including burner notes, bot activity, and mass leakage attempts.
+| ID  | Finding                                                                                                                                                                                  | Recommendation                                                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| L1  | Recipient list is trusted from the client: no per-element validation, no check that the account exists/can browse the issue; `targetUserName` falls back to client-supplied `userName` (spoofable display name in the audit trail); duplicates not removed; portal customers can target arbitrary account IDs | Resolve recipients server-side (Jira API, `asApp`), reject unknown/inactive users, dedupe, ignore client `userName`. |
+| L2  | User-typed keys have no minimum length/entropy; no strength indicator (carried over from the previous review)                                                                            | Enforce minimum length/entropy or only allow the generated key.                                         |
+| L3 | One-time read is not atomic (§5.3); no logging of admin access to other users' history; unauthorized access attempts are not logged                                                      | Add a conditional update (`WHERE status='NEW'`) before returning the payload; add audit logging.       |
+| L4 | Documentation: threat model and security architecture diagram still missing                                                                                                               | Add them.                                                                                               |
 
-### 13.4 Low Priority Recommendations
-
-1. **Audit Logging:**
-   - Consider logging unauthorized access attempts (with rate limiting to prevent log flooding)
-
-2. **Documentation:**
-   - Consider adding security architecture diagram
-   - Consider adding threat model document
+**Note:** Anomaly detection is already implemented via Rovo AI (see Section 10.3). It is only as trustworthy as the Rovo/SQL guard chain described in §10.1, which should be re-verified after `npm ci` (M1).
 
 ---
 
@@ -904,7 +949,7 @@ The application includes an advanced AI-powered anomaly detection system using R
 8. **XSS Prevention:** No dangerous patterns, React escaping
 9. **Proper Key Management:** Keys never stored, out-of-band exchange
 10. **Automatic Expiration:** Notes automatically deleted
-11. **Sender Key Fallback (sessionStorage):** Key stored only when user did not copy it; encrypted with `(description, accountId)`; session-scoped; backend never receives key or blob
+11. **Sender Key Fallback (sessionStorage):** Key stored only when user did not copy it; session-scoped; backend never receives key or blob
 12. **Audit Trail:** Comprehensive logging and history
 13. **AI-Powered Anomaly Detection:** Rovo AI acts as active Security Analyst to detect suspicious patterns
 14. **Platform Security:** Leverages Forge security features appropriately
@@ -915,26 +960,28 @@ The application includes an advanced AI-powered anomaly detection system using R
 
 The **Forge Secure Notes for Jira** application demonstrates **strong security architecture** with multiple layers of protection. The zero-trust model, client-side encryption, and comprehensive access controls provide excellent security posture.
 
-### Security Rating: ✅ **STRONG**
+### Security Rating: ✅ **GOOD** (previously STRONG)
 
 **Key Strengths:**
 
-- Zero-trust architecture prevents developer access to sensitive data
-- Multi-layer protection against SQL injection
-- Proper cryptographic implementation
-- Comprehensive access control
-- Excellent error handling (no information disclosure)
-- Strong XSS prevention
+- Zero-trust architecture prevents developer access to sensitive data; purpose-separated key derivation
+- Server-side authorization on every resolver, admin-only resolvers enforced centrally
+- Issue/user context always taken from Forge, not from request bodies
+- Comprehensive access control, constant-time verification, generic access errors
+- Strong XSS prevention; realtime channel is issue-scoped and payload-free
 - AI-powered anomaly detection for proactive threat identification
 
-**Areas for Enhancement:**
+**Areas for Enhancement (priority order):**
 
-- Automated log monitoring
-- Key strength documentation
+1. Code-level column restriction in the Rovo path (M1)
+2. CSV formula-injection escaping (M2)
+3. Key-attempt throttling and key strength (M3, L2)
 
-### Recommendation: ✅ **APPROVED FOR PRODUCTION**
+### Recommendation: ✅ **APPROVED FOR PRODUCTION** (fix M1 and M2 in the next release)
 
-The application is secure for production use. The identified recommendations are enhancements rather than security vulnerabilities.
+No critical or high-severity vulnerabilities were identified. The medium findings are hardening items with limited, conditional impact (most require an authenticated Jira user, and none exposes note plaintext), but M1 and M2 should be addressed in the next release and the Rovo guard chain re-verified against the exact `forge-sql-orm` version that is shipped.
+
+**Not covered:** CI/CD pipelines and GitHub workflows (excluded by request), Atlassian platform internals, and runtime/penetration testing.
 
 ---
 
@@ -972,5 +1019,5 @@ The application is secure for production use. The identified recommendations are
 
 ---
 
-**Review Completed:** January 24, 2026  
-**Next Review:** Recommended in 6 months or after significant changes
+**Review Completed:** December 4, 2026  
+**Next Review:** Recommended in 6 months or after significant changes (in particular after changes to the Rovo integration or `forge-sql-orm` upgrades)
