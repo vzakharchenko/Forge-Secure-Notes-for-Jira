@@ -1,10 +1,19 @@
 // SPDX-FileCopyrightText: 2025 Trust Logic / Vasyl Zakharchenko
 // SPDX-License-Identifier: BUSL-1.1
 
-import { ArrayNotEmpty, IsArray, IsNotEmpty, IsOptional, IsUUID, Length } from "class-validator";
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  Length,
+} from "class-validator";
 
 export class NewSecurityNote {
   @ArrayNotEmpty()
+  @ArrayMaxSize(5)
   @IsArray()
   targetUsers!: { accountId: string; userName: string }[];
   @Length(2, 24)

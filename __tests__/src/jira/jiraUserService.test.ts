@@ -117,6 +117,7 @@ describe("JiraUserService", () => {
       };
 
       const mockResponse = {
+        ok: true,
         json: vi.fn().mockResolvedValue(mockUser),
       };
       mockRequestJira.mockResolvedValue(mockResponse);
@@ -127,6 +128,16 @@ describe("JiraUserService", () => {
       expect(mockAsApp).toHaveBeenCalledTimes(1);
       expect(mockRequestJira).toHaveBeenCalledTimes(1);
       expect(mockRequestJira).toHaveBeenCalledWith(`/rest/api/3/user?accountId=${userId}`);
+    });
+
+    it("should return undefined when Jira responds with non-ok status", async () => {
+      mockRequestJira.mockResolvedValue({ ok: false, status: 404, json: vi.fn() });
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const result = await jiraUserService.getUserById("12345");
+
+      expect(result).toBeUndefined();
+      warnSpy.mockRestore();
     });
 
     it("should return undefined when request fails", async () => {

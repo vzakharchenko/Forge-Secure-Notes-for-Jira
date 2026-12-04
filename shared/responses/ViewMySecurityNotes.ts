@@ -7,7 +7,6 @@ export type UserViewInfoType = {
   accountId: string;
   displayName: string;
   avatarUrl: string;
-  email: string;
 };
 
 export interface ViewMySecurityNotes extends ErrorResponse {

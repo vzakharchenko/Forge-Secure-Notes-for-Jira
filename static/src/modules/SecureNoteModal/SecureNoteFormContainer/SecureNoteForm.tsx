@@ -11,7 +11,7 @@ import { formatOptionLabelJiraUser, loadUsers } from "@src/shared/utils/users";
 // helpers
 import { useFormContext } from "@src/components/forms/FormContainer/FormProvider";
 import { dateNow } from "@src/shared/utils/date";
-import { addDays } from "date-fns";
+import { addDays, addMonths } from "date-fns";
 import { showSuccessFlag } from "@src/shared/utils/flags";
 import { generateNewKey } from "./helpers";
 
@@ -52,6 +52,7 @@ const SecureNoteForm = ({
   const [encryptionKey, setEncryptionKey] = useState("");
 
   const minDate = useMemo(() => addDays(dateNow(), 1), []);
+  const maxDate = useMemo(() => addMonths(dateNow(), 3), []);
 
   useEffect(() => {
     createNewKey();
@@ -125,6 +126,7 @@ const SecureNoteForm = ({
           name="expiryDate"
           label="Expiry date (UTC)"
           minDate={minDate}
+          maxDate={maxDate}
           isRequired={isCustomExpiry}
           isDisabled={!isCustomExpiry}
         />

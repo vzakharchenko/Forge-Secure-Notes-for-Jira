@@ -20,6 +20,23 @@ describe("NewSecurityNote", () => {
     expect(errors.length).toBe(0);
   });
 
+  it("should fail validation with more than 5 targetUsers", async () => {
+    const note = new NewSecurityNote();
+    note.targetUsers = Array.from({ length: 6 }, (_, i) => ({
+      accountId: `user-${i}`,
+      userName: "User",
+    }));
+    note.expiry = "1d";
+    note.encryptionKeyHash = "hash-123";
+    note.encryptedPayload = "encrypted-data";
+    note.iv = "iv-123";
+    note.salt = "salt-123";
+    note.description = "Test description";
+
+    const errors = await validate(note);
+    expect(errors.some((e) => e.property === "targetUsers")).toBe(true);
+  });
+
   it("should fail validation with empty targetUsers", async () => {
     const note = new NewSecurityNote();
     note.targetUsers = [];

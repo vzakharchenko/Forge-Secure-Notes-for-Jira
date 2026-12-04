@@ -6,7 +6,6 @@ import {
   OpenSecurityNoteController,
   FetchSecurityNoteController,
   AuditUserController,
-  AuditUsersController,
   IssueProjectsController,
   IssueAuditController,
   ProjectAuditController,
@@ -28,7 +27,6 @@ import { SecurityStorage } from "../../storage";
 
 const GLOBAL_BINDINGS = [
   { name: FORGE_INJECTION_TOKENS.AuditUserController, bind: AuditUserController },
-  { name: FORGE_INJECTION_TOKENS.AuditUsersController, bind: AuditUsersController },
   { name: FORGE_INJECTION_TOKENS.BootStrapController, bind: BootStrapController },
   { name: FORGE_INJECTION_TOKENS.FetchSecurityNoteController, bind: FetchSecurityNoteController },
   { name: FORGE_INJECTION_TOKENS.IssueAuditController, bind: IssueAuditController },
@@ -55,9 +53,6 @@ export const global = withContainer(...GLOBAL_BINDINGS)((container, resolver: Re
     .register(resolver, container);
   container
     .get<AuditUserController>(FORGE_INJECTION_TOKENS.AuditUserController)
-    .register(resolver, container);
-  container
-    .get<AuditUsersController>(FORGE_INJECTION_TOKENS.AuditUsersController)
     .register(resolver, container);
   container
     .get<IssueProjectsController>(FORGE_INJECTION_TOKENS.IssueProjectsController)
