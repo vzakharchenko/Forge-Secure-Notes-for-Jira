@@ -4,12 +4,12 @@ We take the security of **Forge Secure Notes** very seriously. Given the nature 
 
 ## Supported Versions
 
-We actively support security updates for the latest stable release.
+Forge Secure Notes is a Forge cloud app. Only one version is deployed at a time, and every installation automatically runs the latest release. There are no separately maintained older versions: security fixes are deployed once and apply to all installations, with no action required from customers.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0.0 | :x:                |
+| Version                 | Supported          |
+| ----------------------- | ------------------ |
+| Latest deployed release | :white_check_mark: |
+| Anything older          | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -40,7 +40,7 @@ Our architecture relies on **Client-Side Encryption** with **Double Protection: 
 
 - **Broken Client-Side Encryption:** Any mechanism that allows the backend (or a third party) to read note content without the user-supplied key.
 - **XSS (Cross-Site Scripting):** Since decryption happens in the browser, XSS is a critical vulnerability that could allow an attacker to steal the key or the decrypted content from the DOM.
-- **Metadata Leakage:** Unauthorized access to metadata (e.g., seeing _who_ sent notes to _whom_ without proper permissions).
+- **Metadata Leakage:** Unauthorized access to metadata (e.g., seeing _who_ sent notes to _whom_, or which users have participated in notes, without proper permissions).
 - **Improper Expiry:** If a note remains accessible (even encrypted) after it was supposed to expire or self-destruct.
 - **Broken Access Control:** If a user can delete or view metadata of notes they do not own, or if authorization checks are bypassed (e.g., decrypting notes intended for another user's account).
 
