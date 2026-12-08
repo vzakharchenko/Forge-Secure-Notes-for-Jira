@@ -50,9 +50,9 @@
     "@types/react-router-dom": "^5.3.3",
     "@vitejs/plugin-react": "^6.3.1",
     "dotenv": "18.0.10",
-    "knip": "^6.53.0",
+    "knip": "^6.54.0",
     "prettier": "^3.10.2",
-    "sass": "1.108.2",
+    "sass": "1.109.0",
     "typescript": "^7.0.2",
     "uuid": "^14.0.3",
     "vite": "^8.4.2"
