@@ -18,7 +18,7 @@
     "@vitejs/plugin-react": "^5.1.2",
     "autoprefixer": "^10.7.1",
     "dotenv": "18.0.10",
-    "knip": "^6.54.0",
+    "knip": "^6.55.0",
     "postcss": "^8.5.34",
     "prettier": "^3.10.2",
     "@tailwindcss/vite": "^4.3.5",
