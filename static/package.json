@@ -25,7 +25,7 @@
     "@atlaskit/table-tree": "^13.3.9",
     "@atlaskit/textarea": "^11.0.1",
     "@atlaskit/textfield": "^11.0.1",
-    "@atlaskit/tokens": "20.15.0",
+    "@atlaskit/tokens": "20.15.1",
     "@forge/bridge": "^7.5.0",
     "@forge/jira-bridge": "^1.4.0",
     "@tanstack/react-query": "5.108.7",
