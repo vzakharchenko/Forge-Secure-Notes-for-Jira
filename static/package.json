@@ -86,8 +86,8 @@
     "picomatch": "npm:picomatch@latest",
     "yaml": "npm:yaml@latest",
     "@compiled/react": "npm:@compiled/react@latest",
-    "prosemirror-view": "^1.44.0",
-    "glob": "14.0.7",
+    "prosemirror-view": "npm:prosemirror-view@latest",
+    "glob": "npm:glob@latest",
     "sass": "$sass"
   },
   "browserslist": {
