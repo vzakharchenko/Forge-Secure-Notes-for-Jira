@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "dependencies": {
-    "@atlaskit/avatar": "^31.0.9",
+    "@atlaskit/avatar": "^31.0.10",
     "@atlaskit/button": "^25.8.6",
     "@atlaskit/css-reset": "^8.4.11",
     "@atlaskit/datetime-picker": "^19.5.9",
@@ -55,7 +55,7 @@
     "sass": "2.2.0",
     "typescript": "^7.1.2",
     "uuid": "^14.0.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   },
   "scripts": {
     "build": "vite build",
