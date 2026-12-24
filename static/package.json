@@ -5,7 +5,7 @@
   "main": "index.js",
   "dependencies": {
     "@atlaskit/avatar": "^31.0.10",
-    "@atlaskit/button": "^25.8.6",
+    "@atlaskit/button": "^25.8.7",
     "@atlaskit/css-reset": "^8.4.11",
     "@atlaskit/datetime-picker": "^19.5.9",
     "@atlaskit/dynamic-table": "^19.3.11",
