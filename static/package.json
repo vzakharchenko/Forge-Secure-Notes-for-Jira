@@ -15,7 +15,7 @@
     "@atlaskit/icon": "^38.5.1",
     "@atlaskit/lozenge": "^17.0.15",
     "@atlaskit/pagination": "^17.3.6",
-    "@atlaskit/primitives": "^23.2.0",
+    "@atlaskit/primitives": "^23.2.2",
     "@atlaskit/radio": "^10.2.8",
     "@atlaskit/react-select": "^4.13.9",
     "@atlaskit/section-message": "^10.3.1",
