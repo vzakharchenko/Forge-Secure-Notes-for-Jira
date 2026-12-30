@@ -4,10 +4,10 @@
   "description": "",
   "main": "index.js",
   "dependencies": {
-    "@atlaskit/avatar": "^31.0.10",
+    "@atlaskit/avatar": "^31.0.11",
     "@atlaskit/button": "^25.8.8",
     "@atlaskit/css-reset": "^8.4.11",
-    "@atlaskit/datetime-picker": "^19.5.9",
+    "@atlaskit/datetime-picker": "^20.0.0",
     "@atlaskit/dynamic-table": "^19.3.11",
     "@atlaskit/empty-state": "^12.2.5",
     "@atlaskit/form": "^18.3.9",
