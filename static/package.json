@@ -17,7 +17,7 @@
     "@atlaskit/pagination": "^17.3.6",
     "@atlaskit/primitives": "^23.3.0",
     "@atlaskit/radio": "^10.2.8",
-    "@atlaskit/react-select": "^4.14.1",
+    "@atlaskit/react-select": "^4.14.2",
     "@atlaskit/section-message": "^10.3.1",
     "@atlaskit/select": "^23.5.0",
     "@atlaskit/spinner": "^20.4.5",
